@@ -1,0 +1,38 @@
+{
+  "name": "side-ask",
+  "version": "1.0.0",
+  "description": "Select text in chat, Markdown preview, or code tabs to ask quick ephemeral questions in the Explorer sidebar.",
+  "author": "maomaoYJP",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/maomaoYJP/paseo-side-ask.git"
+  },
+  "license": "MIT",
+  "files": [
+    "paseo-plugin.json",
+    "OVERVIEW.md",
+    "OVERVIEW.*.md",
+    "LICENSE",
+    "README.md",
+    "index.client.ts",
+    "index.client.tsx",
+    "index.server.ts",
+    "index.server.tsx",
+    "client/",
+    "server/",
+    "shared/"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.18.2",
+    "@tanstack/react-query": "^5.90.11",
+    "@types/node": "^26.6.11",
+    "@types/react": "~19.2.0",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "typescript": "^5.9.3",
+    "zod": "^4.4.3"
+  }
+}

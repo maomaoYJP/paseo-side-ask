@@ -1,0 +1,9 @@
+Side Ask lets you highlight text in a Paseo chat, Markdown preview, or code editor tab and ask quick follow-up questions in a dedicated Explorer sidebar tab without interrupting your main conversation.
+
+When you select text on desktop or web, a floating ask button appears above the selection. Clicking it attaches the quoted snippet to the Side Ask Explorer tab, where you can type a question or press Enter immediately to explain the selection. Replies appear in the sidebar using a background agent session, leaving your workspace agent list clean.
+
+You need Paseo 0.18.2 or later with at least one enabled agent provider. No extra API keys, external tools, or plugin settings are required. The floating text-selection trigger only runs in the desktop and web apps; mobile clients can open the workspace panel from the Command Center but do not display selection popovers.
+
+The composer lets you switch between enabled models and thinking effort levels, or leave the model on automatic to follow the source chat or the most recently active workspace agent. Sending a message shows an immediate bubble with a live elapsed timer, and each reply includes a copy button and total duration. Changing the model or thinking effort mid-conversation archives the previous temporary session and starts a fresh one with prior side-panel turns preserved in its system prompt.
+
+Side Ask reads available providers, workspace details, and agent timelines through the Paseo client API. When you ask a question, it sends your prompt, the quoted snippet, and, for chat selections, up to 24 recent turns from that chat as system-prompt context to your chosen Paseo agent provider. Closing the tab with the header Close button, closing the Explorer tab, or unloading the plugin archives the temporary background agent and deletes its matching JSON file from `$PASEO_HOME/agents` (default `~/.paseo/agents`) only after verifying the `side-ask=ephemeral` label on the file.

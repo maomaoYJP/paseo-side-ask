@@ -1,0 +1,15 @@
+{
+  "id": "side-ask",
+  "name": "Side Ask",
+  "description": "Select text in chat, Markdown preview, or code tabs to ask quick ephemeral questions in the Explorer sidebar.",
+  "translations": {
+    "zh-CN": {
+      "name": "划词问答",
+      "description": "在对话、Markdown 预览或代码标签页划词后，在右侧 Explorer 固定侧边栏临时提问，不计入历史，关闭即删除。"
+    }
+  },
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.18.2"
+  }
+}
