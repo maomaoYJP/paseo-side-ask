@@ -3,6 +3,12 @@
 A clean, ephemeral text-selection Q&A plugin for [Paseo](https://paseo.sh).
 
 Select text in a chat tab, Markdown preview tab, or code editor tab, click the floating **Ask** button, and ask follow-up questions in a dedicated tab inside the right **Explorer** sidebar. Conversations stay out of your main chat history and are deleted when closed.
+## Screenshots
+
+| Selection Trigger | Explorer Sidebar |
+| --- | --- |
+| ![Selection Trigger](assets/selection-trigger.png) | ![Explorer Sidebar](assets/sidebar-panel.png) |
+
 
 ## Features
 
