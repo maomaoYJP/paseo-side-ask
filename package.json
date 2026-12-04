@@ -1,6 +1,6 @@
 {
   "name": "side-ask",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Select text in chat, Markdown preview, or code tabs to ask quick ephemeral questions in the Explorer sidebar.",
   "author": "maomaoYJP",
   "repository": {
