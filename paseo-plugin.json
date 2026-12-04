@@ -8,7 +8,10 @@
       "description": "在对话、Markdown 预览或代码标签页划词后，在右侧 Explorer 固定侧边栏临时提问，不计入历史，关闭即删除。"
     }
   },
-  "media": [],
+  "media": [
+    "assets/sidebar-panel.png",
+    "assets/selection-trigger.png"
+  ],
   "requirements": {
     "paseo": ">=0.18.2"
   }
