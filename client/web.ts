@@ -195,7 +195,10 @@ export function closeOwnExplorerTab(): boolean {
 }
 
 /** 安装全局划词浮钮与面板输入框样式修正（仅 Web / 桌面端生效，移动端为空操作）。 */
-export function installSelectionTrigger(onAsk: (result: WebSelectionResult) => void): () => void {
+export function installSelectionTrigger(
+  onAsk: (result: WebSelectionResult) => void,
+  getLabel: () => string = () => "Side Ask",
+): () => void {
   if (Platform.OS !== "web" || typeof document === "undefined" || typeof window === "undefined") {
     return () => {};
   }
@@ -221,8 +224,10 @@ export function installSelectionTrigger(onAsk: (result: WebSelectionResult) => v
   }
 
   const shadow = host.attachShadow({ mode: "open" });
-  shadow.innerHTML = `<style>${BUTTON_STYLE}</style><div class="pill"><button type="button">${ASK_ICON}<span>侧边提问</span></button></div>`;
+  shadow.innerHTML = `<style>${BUTTON_STYLE}</style><div class="pill"><button type="button">${ASK_ICON}<span></span></button></div>`;
   const button = shadow.querySelector("button")!;
+  const labelEl = shadow.querySelector("span")!;
+  labelEl.textContent = getLabel();
   document.body.appendChild(host);
 
   let current: CapturedSelection | null = null;
@@ -235,6 +240,7 @@ export function installSelectionTrigger(onAsk: (result: WebSelectionResult) => v
 
   const show = (captured: CapturedSelection) => {
     current = captured;
+    labelEl.textContent = getLabel();
     applyTheme(host, captured.anchor);
     host.style.setProperty("display", "block", "important");
 

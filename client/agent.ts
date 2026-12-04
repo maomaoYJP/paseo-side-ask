@@ -27,9 +27,14 @@ export interface ModelOption {
   defaultThinking?: string;
 }
 
-export const DEFAULT_QUESTION = "请简洁清晰地解释这段内容。";
+export const DEFAULT_QUESTION_EN = "Please explain this concisely.";
+export const DEFAULT_QUESTION_ZH = "请简洁清晰地解释这段内容。";
 const MAX_QUOTE_CHARS = 8_000;
 const MAX_CONTEXT_CHARS = 12_000;
+
+function isChineseLocale(locale?: string): boolean {
+  return Boolean(locale && /^zh\b/i.test(locale));
+}
 
 /** 把选中的文字格式化成 Markdown 引用块。 */
 export function formatQuoteBlock(raw: string): string {
@@ -41,9 +46,13 @@ export function formatQuoteBlock(raw: string): string {
 }
 
 /** 组装发送给模型（以及乐观展示在对话中）的用户消息文本。 */
-export function composeUserPrompt(question: string, quote?: string | null): string {
+export function composeUserPrompt(
+  question: string,
+  quote?: string | null,
+  defaultQuestion: string = DEFAULT_QUESTION_EN,
+): string {
   const trimmedQuote = quote?.trim() ?? "";
-  const trimmedQuestion = question.trim() || (trimmedQuote ? DEFAULT_QUESTION : "");
+  const trimmedQuestion = question.trim() || (trimmedQuote ? defaultQuestion : "");
   if (!trimmedQuestion) return "";
   if (!trimmedQuote) return trimmedQuestion;
   return `${formatQuoteBlock(trimmedQuote)}\n\n${trimmedQuestion}`;
@@ -152,6 +161,9 @@ export async function startSideAskSession(
     selectedModel?: ModelOption | null;
     thinkingOptionId?: string | null;
     priorTurns?: ChatTurn[];
+    locale?: string;
+    sessionTitle?: string;
+    noProviderError?: string;
   },
 ): Promise<string> {
   const { provider, modeId, thinkingOptionId, recentTurns } = await resolveSessionConfig(
@@ -160,6 +172,7 @@ export async function startSideAskSession(
     input.sourceAgentId,
     input.selectedModel ?? null,
     input.thinkingOptionId ?? null,
+    input.noProviderError,
   );
 
   const systemPrompt = buildSystemPrompt({
@@ -167,6 +180,7 @@ export async function startSideAskSession(
     sourceTitle: input.sourceTitle,
     recentTurns,
     priorTurns: input.priorTurns ?? [],
+    locale: input.locale,
   });
 
   const agent = await paseo.workspaces.ref(input.workspaceId).agents.create({
@@ -178,7 +192,7 @@ export async function startSideAskSession(
     },
     background: true,
     labels: { "side-ask": "ephemeral" },
-    title: "划词问答（临时）",
+    title: input.sessionTitle ?? (isChineseLocale(input.locale) ? "划词问答（临时）" : "Side Ask (Ephemeral)"),
     prompt: input.prompt,
   });
 
@@ -233,6 +247,7 @@ async function resolveSessionConfig(
   sourceAgentId: string | null,
   selectedModel: ModelOption | null,
   selectedThinkingId: string | null,
+  noProviderError?: string,
 ): Promise<{
   provider: string;
   modeId?: string;
@@ -289,7 +304,10 @@ async function resolveSessionConfig(
   const available = await paseo.providers.listAvailable();
   const first = available.providers.find((item) => item.available);
   if (!first) {
-    throw new Error("未找到可用的模型 Provider，请先在 Paseo 设置中配置一个模型。");
+    throw new Error(
+      noProviderError ??
+        "No available model provider found. Please configure one in Paseo settings first.",
+    );
   }
   return {
     provider: first.provider,
@@ -325,33 +343,64 @@ function buildSystemPrompt(input: {
   sourceTitle: string;
   recentTurns: ChatTurn[];
   priorTurns: ChatTurn[];
+  locale?: string;
 }): string {
-  const sourceLabel =
-    input.sourceKind === "chat"
+  const zh = isChineseLocale(input.locale);
+  const untitled = zh ? "未命名" : "Untitled";
+  const sourceLabel = zh
+    ? input.sourceKind === "chat"
       ? "主对话"
       : input.sourceKind === "markdown"
-        ? `Markdown 文档（${input.sourceTitle || "未命名"}）`
-        : `代码/文件（${input.sourceTitle || "未命名"}）`;
+        ? `Markdown 文档（${input.sourceTitle || untitled}）`
+        : `代码/文件（${input.sourceTitle || untitled}）`
+    : input.sourceKind === "chat"
+      ? "Main chat"
+      : input.sourceKind === "markdown"
+        ? `Markdown document (${input.sourceTitle || untitled})`
+        : `Code/file (${input.sourceTitle || untitled})`;
 
-  const lines = [
-    "你是 Paseo 右侧边栏的临时划词问答助手。",
-    "用户正在阅读内容，对选中的片段做快速追问，结束后该对话会被直接删除。",
-    "请直接、清晰、简洁地回答；除非用户明确要求，否则不要修改文件、不要执行命令。",
-    `当前内容来源：${sourceLabel}`,
-  ];
+  const lines = zh
+    ? [
+        "你是 Paseo 右侧边栏的临时划词问答助手。",
+        "用户正在阅读内容，对选中的片段做快速追问，结束后该对话会被直接删除。",
+        "请直接、清晰、简洁地回答；除非用户明确要求，否则不要修改文件、不要执行命令。",
+        `当前内容来源：${sourceLabel}`,
+      ]
+    : [
+        "You are a temporary side-ask assistant in Paseo's Explorer sidebar.",
+        "The user is reading content and asking quick follow-up questions about a highlighted snippet. This ephemeral chat will be deleted when closed.",
+        "Answer directly, clearly, and concisely. Do not modify files or run commands unless explicitly requested.",
+        `Content source: ${sourceLabel}`,
+      ];
+
+  const speaker = (role: "user" | "assistant") =>
+    zh ? (role === "user" ? "用户" : "助手") : role === "user" ? "User" : "Assistant";
+  const suffix = zh ? "\n…（已截断）" : "\n… (truncated)";
 
   if (input.recentTurns.length > 0) {
     const transcript = input.recentTurns
-      .map((turn) => `${turn.role === "user" ? "用户" : "助手"}：${turn.text}`)
+      .map((turn) => `${speaker(turn.role)}: ${turn.text}`)
       .join("\n\n");
-    lines.push("", "以下是主对话的近期上下文（仅供参考，帮助理解用户的引用）：", clip(transcript, MAX_CONTEXT_CHARS));
+    lines.push(
+      "",
+      zh
+        ? "以下是主对话的近期上下文（仅供参考，帮助理解用户的引用）："
+        : "Recent turns from the source chat (for reference only, to understand the quoted snippet):",
+      clip(transcript, MAX_CONTEXT_CHARS, suffix),
+    );
   }
 
   if (input.priorTurns.length > 0) {
     const sideTranscript = input.priorTurns
-      .map((turn) => `${turn.role === "user" ? "用户" : "助手"}：${turn.text}`)
+      .map((turn) => `${speaker(turn.role)}: ${turn.text}`)
       .join("\n\n");
-    lines.push("", "以下是本次侧边栏临时对话的先前轮次（切换模型/思考强度前）：", clip(sideTranscript, MAX_CONTEXT_CHARS));
+    lines.push(
+      "",
+      zh
+        ? "以下是本次侧边栏临时对话的先前轮次（切换模型/思考强度前）："
+        : "Previous turns in this temporary sidebar conversation (before switching model or thinking effort):",
+      clip(sideTranscript, MAX_CONTEXT_CHARS, suffix),
+    );
   }
 
   return lines.join("\n");
@@ -362,7 +411,7 @@ function timestampOf(agent: { lastUserMessageAt?: string | null; updatedAt?: str
   return Number.isFinite(value) ? value : 0;
 }
 
-function clip(text: string, limit: number): string {
+function clip(text: string, limit: number, suffix = "\n… (truncated)"): string {
   if (text.length <= limit) return text;
-  return `${text.slice(0, limit)}\n…（已截断）`;
+  return `${text.slice(0, limit)}${suffix}`;
 }

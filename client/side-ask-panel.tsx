@@ -2,6 +2,7 @@ import {
   type PluginWorkspacePanelProps,
   usePaseo,
   useRpc,
+  useTranslation,
   useWorkspace,
 } from "@getpaseo/plugin/client";
 import { copyText, Icon, Markdown, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
@@ -35,6 +36,7 @@ import {
   type ChatTurn,
   type ModelOption,
 } from "./agent";
+import { messages } from "./i18n";
 import {
   clearSelectionDraft,
   getSelectionDraft,
@@ -44,10 +46,10 @@ import {
 } from "./store";
 import { closeOwnExplorerTab } from "./web";
 
-const SOURCE_META: Record<SelectionSourceKind, { label: string; icon: string }> = {
-  chat: { label: "对话", icon: "MessageSquare" },
-  markdown: { label: "文档", icon: "FileText" },
-  file: { label: "代码", icon: "FileCode" },
+const SOURCE_ICONS: Record<SelectionSourceKind, string> = {
+  chat: "MessageSquare",
+  markdown: "FileText",
+  file: "FileCode",
 };
 
 type PickerKind = "model" | "thinking" | null;
@@ -178,6 +180,7 @@ function ProcessingIndicator({
  */
 export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePanelProps) {
   const paseo = usePaseo();
+  const { locale, t } = useTranslation(messages);
   const purgeAgent = useRpc(purgeAgentRpc);
   const workspaceDir = useWorkspace(workspaceId, (ws) => ws.directory);
 
@@ -462,7 +465,7 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
     const sourceTitle = selection?.sourceTitle ?? "";
     const sourceAgentId = selection?.sourceAgentId ?? null;
 
-    const userPrompt = composeUserPrompt(rawQuestion, quoteSnapshot);
+    const userPrompt = composeUserPrompt(rawQuestion, quoteSnapshot, t("defaultQuestion"));
     if (!userPrompt) return;
 
     const targetConfigKey = `${selectedModel?.key ?? "auto"}\u001F${selectedThinkingId ?? "default"}`;
@@ -506,6 +509,9 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
           selectedModel,
           thinkingOptionId: selectedThinkingId,
           priorTurns: priorForNewSession,
+          locale,
+          sessionTitle: t("sessionTitle"),
+          noProviderError: t("noProviderError"),
         });
         setAgentId(newId);
         setSessionConfigKey(targetConfigKey);
@@ -526,6 +532,7 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
   }, [
     agentId,
     carriedTurns,
+    locale,
     paseo,
     purgeAgent,
     question,
@@ -534,6 +541,7 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
     selection,
     sessionConfigKey,
     submitting,
+    t,
     turns,
     workspaceId,
   ]);
@@ -921,8 +929,12 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
   }, [theme, layout.compact, inputFocused]);
 
   const canSend = !submitting && (Boolean(question.trim()) || Boolean(selection));
-  const sourceMeta = selection ? SOURCE_META[selection.sourceKind] : null;
-  const currentModelLabel = selectedModel ? selectedModel.label : "自动模型";
+  const sourceLabels: Record<SelectionSourceKind, string> = {
+    chat: t("sources.chat"),
+    markdown: t("sources.markdown"),
+    file: t("sources.file"),
+  };
+  const currentModelLabel = selectedModel ? selectedModel.label : t("autoModel");
 
   return (
     <View nativeID="side-ask-panel" style={styles.screen}>
@@ -942,18 +954,18 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
             ]}
           />
           <Text style={styles.statusText} numberOfLines={1}>
-            {busy ? "处理中…" : agentId ? "临时对话 · 关闭即删" : "临时会话 · 不计入历史"}
+            {busy ? t("status.busy") : agentId ? t("status.active") : t("status.idle")}
           </Text>
         </View>
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="关闭标签页并删除临时对话"
+          accessibilityLabel={t("closeA11y")}
           onPress={closeTabAndDelete}
           style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.6 }]}
         >
           <Icon name="X" size={14} color={theme.colors.foregroundMuted} />
-          <Text style={styles.closeBtnText}>关闭</Text>
+          <Text style={styles.closeBtnText}>{t("close")}</Text>
         </Pressable>
       </View>
 
@@ -969,20 +981,17 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
             <View style={styles.emptyIconWrap}>
               <Icon name="MessagesSquare" size={18} color={theme.colors.foregroundMuted} />
             </View>
-            <Text style={styles.emptyTitle}>划词即时提问</Text>
-            <Text style={styles.emptyHint}>
-              选中任意文字后点击「侧边提问」，在这里快速追问。{"\n"}
-              不打断主对话，关闭标签页后自动删除记录。
-            </Text>
+            <Text style={styles.emptyTitle}>{t("emptyTitle")}</Text>
+            <Text style={styles.emptyHint}>{t("emptyHint")}</Text>
             <View style={styles.sourceChips}>
               {(["chat", "markdown", "file"] as const).map((kind) => (
                 <View key={kind} style={styles.sourceChip}>
                   <Icon
-                    name={SOURCE_META[kind].icon}
+                    name={SOURCE_ICONS[kind]}
                     size={11}
                     color={theme.colors.foregroundMuted}
                   />
-                  <Text style={styles.sourceChipText}>{SOURCE_META[kind].label}</Text>
+                  <Text style={styles.sourceChipText}>{sourceLabels[kind]}</Text>
                 </View>
               ))}
             </View>
@@ -1020,7 +1029,7 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
                 <View style={styles.assistantActions}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="复制回答"
+                    accessibilityLabel={t("copyA11y")}
                     onPress={() => handleCopy(turn.text, index)}
                     style={({ pressed }) => [styles.actionChip, pressed && { opacity: 0.6 }]}
                   >
@@ -1029,7 +1038,9 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
                       size={12}
                       color={copied ? theme.colors.statusSuccess : theme.colors.foregroundMuted}
                     />
-                    <Text style={styles.actionChipText}>{copied ? "已复制" : "复制"}</Text>
+                    <Text style={styles.actionChipText}>
+                      {copied ? t("copied") : t("copy")}
+                    </Text>
                   </Pressable>
                   {duration !== undefined ? (
                     <Text style={styles.durationText}>{formatElapsed(duration)}</Text>
@@ -1042,7 +1053,7 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
 
         {busy ? (
           <ProcessingIndicator
-            label={isStreamingReply ? "正在生成…" : "正在思考…"}
+            label={isStreamingReply ? t("generating") : t("thinking")}
             elapsedMs={elapsedMs}
             accentColor={theme.colors.accent}
             mutedColor={theme.colors.foregroundMuted}
@@ -1063,7 +1074,7 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
       {openMenu === "model" ? (
         <View style={styles.menuWrap}>
           <View style={styles.menuHeader}>
-            <Text style={styles.menuHeaderText}>选择模型</Text>
+            <Text style={styles.menuHeaderText}>{t("modelMenuTitle")}</Text>
           </View>
           <ScrollView contentContainerStyle={styles.menuList}>
             <Pressable
@@ -1080,8 +1091,8 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
               ]}
             >
               <View style={styles.menuOptionTextWrap}>
-                <Text style={styles.menuOptionTitle}>自动模型</Text>
-                <Text style={styles.menuOptionSub}>跟随当前对话或工作区最近使用的模型</Text>
+                <Text style={styles.menuOptionTitle}>{t("autoModel")}</Text>
+                <Text style={styles.menuOptionSub}>{t("autoModelDesc")}</Text>
               </View>
               {selectedModel === null ? (
                 <Icon name="Check" size={14} color={theme.colors.accent} />
@@ -1122,7 +1133,7 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
 
             {modelsLoaded && models.length === 0 ? (
               <View style={styles.menuOption}>
-                <Text style={styles.menuOptionSub}>暂无可选模型</Text>
+                <Text style={styles.menuOptionSub}>{t("noModels")}</Text>
               </View>
             ) : null}
           </ScrollView>
@@ -1133,7 +1144,7 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
       {openMenu === "thinking" && thinkingOptions.length > 0 ? (
         <View style={styles.menuWrap}>
           <View style={styles.menuHeader}>
-            <Text style={styles.menuHeaderText}>思考强度</Text>
+            <Text style={styles.menuHeaderText}>{t("thinkingMenuTitle")}</Text>
           </View>
           <ScrollView contentContainerStyle={styles.menuList}>
             {thinkingOptions.map((opt) => {
@@ -1173,19 +1184,23 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
       {/* 一体化底部输入卡片 */}
       <View style={styles.composerWrap}>
         <View style={styles.composerCard}>
-          {selection && sourceMeta ? (
+          {selection ? (
             <View style={styles.quoteStrip}>
               <View style={styles.quoteHeader}>
                 <View style={styles.quoteMetaRow}>
-                  <Icon name={sourceMeta.icon} size={12} color={theme.colors.foregroundMuted} />
+                  <Icon
+                    name={SOURCE_ICONS[selection.sourceKind]}
+                    size={12}
+                    color={theme.colors.foregroundMuted}
+                  />
                   <Text style={styles.quoteMetaText} numberOfLines={1}>
-                    {sourceMeta.label}
+                    {sourceLabels[selection.sourceKind]}
                     {selection.sourceTitle ? ` · ${selection.sourceTitle}` : ""}
                   </Text>
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="移除引用"
+                  accessibilityLabel={t("removeQuoteA11y")}
                   onPress={() => clearSelectionDraft(workspaceId)}
                   style={({ pressed }) => [pressed && { opacity: 0.6 }]}
                 >
@@ -1205,7 +1220,7 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
             onKeyPress={onKeyPress}
             onFocus={() => setInputFocused(true)}
             onBlur={() => setInputFocused(false)}
-            placeholder={selection ? "针对这段内容提问，或直接按 Enter 解释…" : "输入问题继续追问…"}
+            placeholder={selection ? t("placeholderWithQuote") : t("placeholderFollowUp")}
             placeholderTextColor={theme.colors.foregroundMuted}
             multiline
             editable={!submitting}
@@ -1216,7 +1231,7 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
             <View style={styles.composerControls}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="切换模型"
+                accessibilityLabel={t("switchModelA11y")}
                 onPress={() => {
                   if (openMenu !== "model" && models.length === 0) loadModels();
                   setOpenMenu((prev) => (prev === "model" ? null : "model"));
@@ -1237,13 +1252,13 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
               {thinkingOptions.length > 0 ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="切换思考强度"
+                  accessibilityLabel={t("switchThinkingA11y")}
                   onPress={() => setOpenMenu((prev) => (prev === "thinking" ? null : "thinking"))}
                   style={({ pressed }) => [styles.controlBtn, pressed && { opacity: 0.7 }]}
                 >
                   <Icon name="Brain" size={12} color={theme.colors.foregroundMuted} />
                   <Text style={styles.controlBtnText} numberOfLines={1}>
-                    {activeThinkingOption?.label ?? "思考"}
+                    {activeThinkingOption?.label ?? t("thinkingFallback")}
                   </Text>
                   <Icon
                     name={openMenu === "thinking" ? "ChevronUp" : "ChevronDown"}
@@ -1256,7 +1271,7 @@ export function SideAskPanel({ theme, layout, workspaceId }: PluginWorkspacePane
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="发送"
+              accessibilityLabel={t("sendA11y")}
               accessibilityState={{ disabled: !canSend }}
               disabled={!canSend}
               onPress={() => void submit()}
